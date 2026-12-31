@@ -26,7 +26,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 处理上游能力不可用：代理提取失败、支付宝收银台会话获取失败等。
+     * 处理上游能力不可用：支付宝收银台会话获取失败等。
      */
     @ExceptionHandler(IllegalStateException.class)
     @ResponseStatus(HttpStatus.BAD_GATEWAY)

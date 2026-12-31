@@ -1,5 +1,6 @@
 package cheng.zhou.sdk.convert.provider.alipay;
 
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Locale;
 
@@ -47,7 +48,7 @@ public final class IosSafePayLink {
         if (s == null) {
             return "";
         }
-        byte[] bytes = s.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] bytes = s.getBytes(StandardCharsets.UTF_8);
         StringBuilder sb = new StringBuilder(bytes.length * 2);
         for (byte b : bytes) {
             int c = b & 0xFF;

@@ -1,7 +1,5 @@
 package cheng.zhou.sdk.convert.provider.alipay;
 
-import lombok.extern.slf4j.Slf4j;
-
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -22,14 +20,10 @@ import java.util.zip.GZIPOutputStream;
 /**
  * 支付宝 MSP 收银台会话（alipay.msp.cashier.dispatch.bytes）
  */
-@Slf4j
 public final class MspPayLink {
 
     /** 网关地址。 */
     private static final String MGW_URL = "https://mobilegw.alipay.com/mgw.htm";
-
-    /** 代理地址。 */
-    private static final String PROXY_URL = "http://122.246.4.30:17981";
 
     /** H5 继续支付地址（服务商用 h5_route_token 直接进入收银台，浏览器打开即显示订单）。 */
     private static final String H5_CONTINUE_URL = "https://mclient.alipay.com/h5Continue.htm";
@@ -44,21 +38,8 @@ public final class MspPayLink {
     private static final Pattern P_CONTROL = Pattern.compile("\"control_type\"\\s*:\\s*\"([^\"]*)\"");
     private static final SecureRandom RND = new SecureRandom();
 
-    private static byte[] postEnvelope(String orderStr, byte[] envelope) {
-        try {
-            //避免风控检测，此处改轮询多个代理ip
-            URI proxyUri = URI.create(PROXY_URL);
-            Proxy proxy = new Proxy(Proxy.Type.HTTP,
-                    InetSocketAddress.createUnresolved(proxyUri.getHost(), proxyUri.getPort()));
-            return post(orderStr, envelope, proxy);
-        } catch (Exception e) {
-            log.error("proxy {} unavailable: {}", PROXY_URL, e.toString());
-            throw new RuntimeException("代理出口异常", e);
-        }
-    }
-
-    private static byte[] post(String orderStr, byte[] envelope, Proxy proxy) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) URI.create(MGW_URL).toURL().openConnection(proxy);
+    private static byte[] post(String orderStr, byte[] envelope) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) URI.create(MGW_URL).toURL().openConnection();
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(30000);
         conn.setRequestMethod("POST");
@@ -167,7 +148,7 @@ public final class MspPayLink {
         writeSegment(env, encKey);
         writeSegment(env, encBody);
 
-        byte[] raw = postEnvelope(orderStr, env.toByteArray());
+        byte[] raw = post(orderStr, env.toByteArray());
         if (isGzip(raw)) {
             raw = gunzip(raw);
         }
@@ -186,7 +167,6 @@ public final class MspPayLink {
         System.arraycopy(raw, off, cipher, 0, cipherLen);
 
         byte[] plain = desedeCbc(key24, cipher, Cipher.DECRYPT_MODE);
-        plain = stripPadding(plain);
         if (isGzip(plain)) {
             plain = gunzip(plain);
         }
@@ -331,20 +311,6 @@ public final class MspPayLink {
         }
     }
 
-    /** PKCS5 解填充（DESede 会自行处理，这里兜底）。 */
-    private static byte[] stripPadding(byte[] data) {
-        if (data == null || data.length == 0) {
-            return new byte[0];
-        }
-        int pad = data[data.length - 1] & 0xFF;
-        if (pad >= 1 && pad <= 8 && pad <= data.length) {
-            byte[] out = new byte[data.length - pad];
-            System.arraycopy(data, 0, out, 0, data.length - pad);
-            return out;
-        }
-        return data;
-    }
-
     // =====================================================================
     // JSON 小工具（零外部依赖）
     // =====================================================================
@@ -392,9 +358,9 @@ public final class MspPayLink {
 
     private static String urlEncode(String s) {
         try {
-            return java.net.URLEncoder.encode(s == null ? "" : s, "UTF-8");
-        } catch (java.io.UnsupportedEncodingException e) {
-            throw new RuntimeException("UTF-8 encoding not supported", e);
+            return URLEncoder.encode(s == null ? "" : s, StandardCharsets.UTF_8.name());
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
         }
     }
 
